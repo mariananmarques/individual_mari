@@ -1,8 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   Animated,
-  Easing,
   Pressable,
   StyleSheet,
   View,
@@ -12,7 +11,7 @@ import {
 
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createMaterialTopTabNavigator } from '@react-navigation/material-top-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -34,7 +33,7 @@ import telaPerfil from './screens/telaPerfil';
 // ============================================================
 
 const Stack = createNativeStackNavigator();
-const Tab = createBottomTabNavigator();
+const Tab = createMaterialTopTabNavigator();
 
 // ============================================================
 // CORES MEDSTOCK
@@ -54,30 +53,11 @@ const C = {
 // ============================================================
 
 const ICONES = {
-  Home: {
-    ativo: 'home',
-    inativo: 'home-outline',
-  },
-
-  Dashboard: {
-    ativo: 'view-dashboard',
-    inativo: 'view-dashboard-outline',
-  },
-
-  Escanear: {
-    ativo: 'barcode-scan',
-    inativo: 'barcode-scan',
-  },
-
-  Movimentação: {
-    ativo: 'swap-horizontal-bold',
-    inativo: 'swap-horizontal',
-  },
-
-  Perfil: {
-    ativo: 'account-circle',
-    inativo: 'account-circle-outline',
-  },
+  Home: { ativo: 'home', inativo: 'home-outline' },
+  Dashboard: { ativo: 'view-dashboard', inativo: 'view-dashboard-outline' },
+  Escanear: { ativo: 'barcode-scan', inativo: 'barcode-scan' },
+  Movimentação: { ativo: 'swap-horizontal-bold', inativo: 'swap-horizontal' },
+  Perfil: { ativo: 'account-circle', inativo: 'account-circle-outline' },
 };
 
 // ============================================================
@@ -85,49 +65,11 @@ const ICONES = {
 // ============================================================
 
 const BAR_PADDING_H = 6; // mesmo valor de styles.bar.paddingHorizontal
-const PILL_WIDTH = 88;
+const BAR_HEIGHT = 60;
+const PILL_WIDTH = 58;
 const PILL_HEIGHT = 46;
 
 const LARGURA_TELA = Dimensions.get('window').width;
-
-// ============================================================
-// ANIMAÇÃO DE TRANSIÇÃO ENTRE AS TELAS (ABAS)
-// ============================================================
-
-// Timing com curva de desaceleração: começa rápido e termina suave
-const transicaoMola = {
-  animation: 'timing',
-  config: {
-    duration: 320,
-    easing: Easing.out(Easing.cubic),
-  },
-};
-
-// progress: -1 = tela à esquerda, 0 = tela ativa, 1 = tela à direita
-const estiloDaCena = ({ current }) => ({
-  sceneStyle: {
-    // As duas telas ficam parcialmente visíveis ao mesmo tempo,
-    // evitando o "vazio" no meio da transição
-    opacity: current.progress.interpolate({
-      inputRange: [-1, -0.5, 0, 0.5, 1],
-      outputRange: [0, 0.75, 1, 0.75, 0],
-    }),
-    transform: [
-      {
-        translateX: current.progress.interpolate({
-          inputRange: [-1, 0, 1],
-          outputRange: [-LARGURA_TELA * 0.25, 0, LARGURA_TELA * 0.25],
-        }),
-      },
-      {
-        scale: current.progress.interpolate({
-          inputRange: [-1, 0, 1],
-          outputRange: [0.98, 1, 0.98],
-        }),
-      },
-    ],
-  },
-});
 
 // ============================================================
 // ITEM DA BARRA
@@ -159,9 +101,7 @@ function TabItem({ label, iconName, focused, onPress, onLongPress }) {
       accessibilityState={focused ? { selected: true } : {}}
       accessibilityLabel={label}
     >
-      <Animated.View
-        style={[styles.iconWrap, { transform: [{ scale }] }]}
-      >
+      <Animated.View style={[styles.iconWrap, { transform: [{ scale }] }]}>
         <MaterialCommunityIcons
           name={iconName}
           size={25}
@@ -201,106 +141,84 @@ function ScannerButton({ label, focused, onPress, onLongPress }) {
       accessibilityLabel={label}
       style={styles.scannerPressable}
     >
-      <Animated.View
-        style={[styles.scannerBtn, { transform: [{ scale }] }]}
-      >
-        <MaterialCommunityIcons
-          name="barcode-scan"
-          size={28}
-          color={C.white}
-        />
+      <Animated.View style={[styles.scannerBtn, { transform: [{ scale }] }]}>
+        <MaterialCommunityIcons name="barcode-scan" size={28} color={C.white} />
       </Animated.View>
     </Pressable>
   );
 }
 
 // ============================================================
-// BARRA INFERIOR COM BLUR + PÍLULA DESLIZANTE
+// BARRA INFERIOR COM BLUR + PÍLULA QUE ACOMPANHA O SWIPE
 // ============================================================
 
-function CustomTabBar({ state, descriptors, navigation }) {
+function CustomTabBar({ state, descriptors, navigation, position }) {
   const insets = useSafeAreaInsets();
 
-  // Largura interna da barra (medida em tempo de execução)
+  // Largura da barra (medida em tempo de execução)
   const [barWidth, setBarWidth] = useState(0);
 
   const total = state.routes.length;
-  const slotWidth =
-    barWidth > 0 ? (barWidth - BAR_PADDING_H * 2) / total : 0;
+  const slotWidth = barWidth > 0 ? (barWidth - BAR_PADDING_H * 2) / total : 0;
 
-  // Posição X da pílula para um índice
-  const posicaoDoIndice = (index) =>
-    BAR_PADDING_H + slotWidth * index + (slotWidth - PILL_WIDTH) / 2;
+  const scannerIndex = state.routes.findIndex((r) => r.name === 'Escanear');
+  const rotaScanner = scannerIndex >= 0 ? state.routes[scannerIndex] : null;
+  const scannerFocused = state.index === scannerIndex;
 
-  const rotaScanner = state.routes.find(
-    (route) => route.name === 'Escanear'
-  );
+  // A pílula é guiada pelo "position" do pager (índice fracionado:
+  // 0, 0.3, 1.0, 1.7...), então ela anda junto com o dedo.
+  const pill = useMemo(() => {
+    if (!position || slotWidth === 0) return null;
 
-  const scannerFocused =
-    rotaScanner &&
-    state.routes[state.index].key === rotaScanner.key;
+    const indices = state.routes.map((_, i) => i);
 
-  // Valores animados da pílula
-  const pillX = useRef(new Animated.Value(0)).current;
-  const pillOpacity = useRef(new Animated.Value(1)).current;
-  const pillScaleX = useRef(new Animated.Value(1)).current;
+    // Posição X da pílula em cada aba
+    const xs = indices.map(
+      (i) => BAR_PADDING_H + slotWidth * i + (slotWidth - PILL_WIDTH) / 2
+    );
 
-  const primeiraVez = useRef(true);
-  const vinhaDoScanner = useRef(false);
+    const translateX = position.interpolate({
+      inputRange: indices,
+      outputRange: xs,
+      extrapolate: 'clamp',
+    });
 
-  useEffect(() => {
-    if (slotWidth === 0) return;
+    // Leve "esticada" no meio do caminho entre uma aba e outra
+    const entrada = [];
+    const saida = [];
+    indices.forEach((i) => {
+      entrada.push(i);
+      saida.push(1);
+      if (i < indices.length - 1) {
+        entrada.push(i + 0.5);
+        saida.push(1.18);
+      }
+    });
 
-    const alvo = posicaoDoIndice(state.index);
+    const scaleX = position.interpolate({
+      inputRange: entrada,
+      outputRange: saida,
+      extrapolate: 'clamp',
+    });
 
-    if (primeiraVez.current) {
-      // Primeira medição: posiciona sem animar
-      pillX.setValue(alvo);
-      primeiraVez.current = false;
-    } else if (scannerFocused) {
-      // Scanner ativo: a pílula só some, não se move
-    } else if (vinhaDoScanner.current) {
-      // Voltando do Scanner: aparece direto no destino
-      pillX.setValue(alvo);
-    } else {
-      // Deslize com mola macia + leve esticada durante o movimento
-      Animated.parallel([
-        Animated.spring(pillX, {
-          toValue: alvo,
-          stiffness: 170,
-          damping: 17,
-          mass: 0.9,
-          useNativeDriver: true,
-        }),
+    // Some quando chega no Scanner (botão central), volta nas outras
+    const opacity =
+      scannerIndex >= 0
+        ? position.interpolate({
+            inputRange: [
+              scannerIndex - 1,
+              scannerIndex - 0.45,
+              scannerIndex,
+              scannerIndex + 0.45,
+              scannerIndex + 1,
+            ],
+            outputRange: [1, 0, 0, 0, 1],
+            extrapolate: 'clamp',
+          })
+        : 1;
 
-        Animated.sequence([
-          Animated.timing(pillScaleX, {
-            toValue: 1.2,
-            duration: 110,
-            easing: Easing.out(Easing.quad),
-            useNativeDriver: true,
-          }),
-          Animated.spring(pillScaleX, {
-            toValue: 1,
-            stiffness: 200,
-            damping: 14,
-            mass: 0.8,
-            useNativeDriver: true,
-          }),
-        ]),
-      ]).start();
-    }
-
-    // Some/aparece suavemente conforme o Scanner
-    Animated.timing(pillOpacity, {
-      toValue: scannerFocused ? 0 : 1,
-      duration: 220,
-      easing: Easing.out(Easing.quad),
-      useNativeDriver: true,
-    }).start();
-
-    vinhaDoScanner.current = !!scannerFocused;
-  }, [state.index, slotWidth, scannerFocused]);
+    return { translateX, scaleX, opacity };
+  }, [position, slotWidth, state.routes.length, scannerIndex]);
 
   const criarHandlers = (route, focused) => ({
     onPress: () => {
@@ -311,10 +229,7 @@ function CustomTabBar({ state, descriptors, navigation }) {
       });
 
       if (!focused && !event.defaultPrevented) {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
-          () => {}
-        );
-
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
         navigation.navigate(route.name, route.params);
       }
     },
@@ -330,14 +245,11 @@ function CustomTabBar({ state, descriptors, navigation }) {
   return (
     <View
       pointerEvents="box-none"
-      style={[
-        styles.wrapper,
-        { paddingBottom: Math.max(insets.bottom, 10) },
-      ]}
+      style={[styles.wrapper, { paddingBottom: Math.max(insets.bottom, 10) }]}
     >
       {/* FUNDO DESFOCADO */}
       <BlurView
-        intensity={70}
+        intensity={55}
         tint="light"
         experimentalBlurMethod={
           Platform.OS === 'android' ? 'dimezisBlurView' : 'none'
@@ -349,17 +261,17 @@ function CustomTabBar({ state, descriptors, navigation }) {
           style={styles.bar}
           onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
         >
-          {/* PÍLULA QUE DESLIZA */}
-          {slotWidth > 0 ? (
+          {/* PÍLULA QUE ACOMPANHA O DEDO */}
+          {pill ? (
             <Animated.View
               pointerEvents="none"
               style={[
                 styles.slidingPill,
                 {
-                  opacity: pillOpacity,
+                  opacity: pill.opacity,
                   transform: [
-                    { translateX: pillX },
-                    { scaleX: pillScaleX },
+                    { translateX: pill.translateX },
+                    { scaleX: pill.scaleX },
                   ],
                 },
               ]}
@@ -376,11 +288,7 @@ function CustomTabBar({ state, descriptors, navigation }) {
             }
 
             const icones = ICONES[route.name] || ICONES.Home;
-
-            const { onPress, onLongPress } = criarHandlers(
-              route,
-              focused
-            );
+            const { onPress, onLongPress } = criarHandlers(route, focused);
 
             return (
               <TabItem
@@ -400,9 +308,7 @@ function CustomTabBar({ state, descriptors, navigation }) {
       {rotaScanner ? (
         <View pointerEvents="box-none" style={styles.scannerLayer}>
           <ScannerButton
-            label={
-              descriptors[rotaScanner.key].options.title || 'Escanear'
-            }
+            label={descriptors[rotaScanner.key].options.title || 'Escanear'}
             focused={!!scannerFocused}
             {...criarHandlers(rotaScanner, !!scannerFocused)}
           />
@@ -413,7 +319,7 @@ function CustomTabBar({ state, descriptors, navigation }) {
 }
 
 // ============================================================
-// ABAS
+// ABAS (COM SWIPE LATERAL)
 // ============================================================
 
 function BottomTabs({ route }) {
@@ -432,16 +338,14 @@ function BottomTabs({ route }) {
   return (
     <Tab.Navigator
       initialRouteName="Home"
+      tabBarPosition="bottom"
       tabBar={(props) => <CustomTabBar {...props} />}
+      initialLayout={{ width: LARGURA_TELA }}
       screenOptions={{
-        headerShown: false,
-        tabBarHideOnKeyboard: true,
-
-        // Transição lateral suave com fade e zoom leve
-        transitionSpec: transicaoMola,
-        sceneStyleInterpolator: estiloDaCena,
-
-        // Evita "piscar" branco durante a troca
+        swipeEnabled: true,            // <- liga o deslizar entre telas
+        animationEnabled: true,
+        keyboardDismissMode: 'on-drag',
+        lazy: true,
         sceneStyle: { backgroundColor: 'transparent' },
       }}
     >
@@ -505,7 +409,6 @@ export default function App() {
           name="Sistema"
           component={BottomTabs}
           options={{
-            // Entrada suave no app depois do login
             animation: 'fade_from_bottom',
             animationDuration: 400,
 
@@ -526,34 +429,26 @@ const styles = StyleSheet.create({
   // Área externa da barra
   wrapper: {
     position: 'absolute',
-    left: 30,
-    right: 30,
-    bottom: 5,
-    paddingTop: 20,
+    left: 10,
+    right: 10,
+    bottom: 0,
+    paddingTop: 10,
     paddingHorizontal: 16,
   },
 
-  // Camada que efetivamente aplica o desfoque
+  // Camada que aplica o desfoque
   barBlur: {
-    height: 70,
+    height: BAR_HEIGHT,
     borderRadius: 30,
     overflow: 'hidden',
-
-    // Fundo translúcido: não pode ser branco opaco
     backgroundColor: 'rgba(255, 255, 255, 0.16)',
-
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255, 255, 255, 0.75)',
 
-    // Sombra
     shadowColor: C.deep,
     shadowOpacity: 0.16,
     shadowRadius: 14,
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-
+    shadowOffset: { width: 0, height: 6 },
     elevation: 8,
   },
 
@@ -562,31 +457,29 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
     paddingHorizontal: BAR_PADDING_H,
     backgroundColor: 'transparent',
   },
 
-  // Pílula que desliza entre as abas
+  // Pílula (posição horizontal vem 100% do translateX)
   slidingPill: {
     position: 'absolute',
     left: 0,
-    top: (70 - PILL_HEIGHT) / 2,
+    top: (BAR_HEIGHT - PILL_HEIGHT) / 2,
     width: PILL_WIDTH,
     height: PILL_HEIGHT,
     borderRadius: 22,
     backgroundColor: C.activeBg,
   },
 
-  // Área de cada ícone
+  // Área de cada ícone (ocupa a altura toda, para o toque funcionar)
   item: {
     flex: 1,
-    height: 66,
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
   },
 
-  // Wrapper do ícone (só para a animação de escala)
   iconWrap: {
     width: PILL_WIDTH,
     height: PILL_HEIGHT,
@@ -608,7 +501,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // Botão do scanner
   scannerBtn: {
     width: 58,
     height: 58,
@@ -616,19 +508,13 @@ const styles = StyleSheet.create({
     backgroundColor: C.teal,
     alignItems: 'center',
     justifyContent: 'center',
-
     borderWidth: 4,
     borderColor: C.white,
 
     shadowColor: C.teal,
     shadowOpacity: 0.4,
     shadowRadius: 10,
-    shadowOffset: {
-      width: 0,
-      height: 5,
-    },
-
+    shadowOffset: { width: 0, height: 5 },
     elevation: 10,
   },
 });
-//app

@@ -32,7 +32,7 @@ import {
 // EMULADOR ANDROID
 // 10.0.2.2 = computador onde o Flask está rodando
 
-const API_BASE_URL = 'http://10.0.2.2:5000';
+const API_BASE_URL = 'http://10.135.60.73:5000';
 
 
 // ============================================================
@@ -1375,7 +1375,7 @@ export default function telaHome({
 
 
             <TextInput
-              placeholder="Buscar produto ou cliente"
+              placeholder="Buscar Movimentações"
               placeholderTextColor="rgba(255,255,255,0.8)"
               style={styles.searchInput}
               value={busca}
@@ -1483,17 +1483,9 @@ export default function telaHome({
 
                         return (
 
-                          <TouchableOpacity
-                            key={
-                              `${item?.id || 'item'}-${index}`
-                            }
-                            style={
-                              styles.searchItem
-                            }
-                            activeOpacity={0.75}
-                            onPress={() =>
-                              abrirProduto(item)
-                            }
+                          <View
+                            key={`${item?.id || 'item'}-${index}`}
+                            style={styles.searchItem}
                           >
 
                             <View
@@ -1573,7 +1565,7 @@ export default function telaHome({
                               color={C.muted}
                             />
 
-                          </TouchableOpacity>
+                          </View>
 
                         );
 

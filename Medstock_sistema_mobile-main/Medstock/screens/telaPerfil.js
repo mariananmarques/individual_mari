@@ -31,7 +31,7 @@ import {
 // ==========================================================
 
 // Android Emulator
-const API_URL = "http://10.0.2.2:5000";
+const API_URL = "http://10.135.60.73:5000";
 
 // Celular físico:
 // const API_URL = "http://192.168.0.100:5000";
@@ -1620,9 +1620,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
 
     gap: 8,
-    left:85,
+    left:0,
 
-    width:400,
+    width:360,
 
     borderRadius: 30,
 

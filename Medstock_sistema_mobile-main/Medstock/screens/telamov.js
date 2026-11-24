@@ -17,9 +17,11 @@ import {
   ActivityIndicator,
   RefreshControl,
   Modal,
+  Platform,
 } from "react-native";
 
 import { LinearGradient } from "expo-linear-gradient";
+import { BlurView } from "expo-blur";
 
 import {
   Ionicons,
@@ -36,7 +38,7 @@ import {
 // EMULADOR ANDROID
 // ============================================================
 
-const API_URL = "http://10.0.2.2:5000";
+const API_URL = "http://10.135.60.73:5000";
 
 
 // ============================================================
@@ -121,6 +123,80 @@ function normalizarTipo(tipo) {
   }
 
   return tipo;
+}
+
+// ============================================================
+// LIQUID GLASS
+// ============================================================
+
+const VIDRO_PADRAO = [
+  "rgba(255,255,255,0.70)",
+  "rgba(255,255,255,0.22)",
+];
+
+const VIDRO_ATIVO = [
+  "rgba(15,163,163,0.95)",
+  "rgba(15,163,163,0.62)",
+];
+
+function Vidro({
+  children,
+  style,
+  contentStyle,
+  radius = 16,
+  intensity = 40,
+  cores = VIDRO_PADRAO,
+  corSombra = C.brandDeep,
+  corBorda = "rgba(255,255,255,0.9)",
+  larguraBorda = 1.5,
+}) {
+  return (
+    // Camada 1: sombra
+    <View
+      style={[
+        styles.vidroSombra,
+        { borderRadius: radius, shadowColor: corSombra },
+        style,
+      ]}
+    >
+      {/* Camada 2: recorte arredondado (é ela que dá a forma) */}
+      <View style={{ borderRadius: radius, overflow: "hidden" }}>
+        {/* Camada 3: blur */}
+        <BlurView
+          intensity={intensity}
+          tint="light"
+          experimentalBlurMethod={
+            Platform.OS === "android" ? "dimezisBlurView" : "none"
+          }
+          style={contentStyle}
+        >
+          {/* Reflexo diagonal */}
+          <LinearGradient
+            colors={cores}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            pointerEvents="none"
+            style={StyleSheet.absoluteFill}
+          />
+
+          {children}
+        </BlurView>
+
+        {/* Camada 4: borda por cima de tudo */}
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              borderRadius: radius,
+              borderWidth: larguraBorda,
+              borderColor: corBorda,
+            },
+          ]}
+        />
+      </View>
+    </View>
+  );
 }
 
 
@@ -825,6 +901,22 @@ export default function MovimentacaoScreen({
         }
       />
 
+{/* FUNDO PARA O VIDRO APARECER */}
+<View pointerEvents="none" style={StyleSheet.absoluteFill}>
+  <View style={[styles.blob, { top: 190, left: -70, width: 230, height: 230, backgroundColor: "rgba(15,163,163,0.40)" }]} />
+  <View style={[styles.blob, { top: 260, right: -80, width: 220, height: 220, backgroundColor: "rgba(11,59,90,0.22)" }]} />
+  <View style={[styles.blob, { top: 430, left: 90, width: 170, height: 170, backgroundColor: "rgba(224,87,128,0.20)" }]} />
+
+  <BlurView
+    intensity={80}
+    tint="light"
+    experimentalBlurMethod={
+      Platform.OS === "android" ? "dimezisBlurView" : "none"
+    }
+    style={StyleSheet.absoluteFill}
+  />
+</View>
+
 
       {/* =====================================================
           CABEÇALHO
@@ -1175,60 +1267,28 @@ export default function MovimentacaoScreen({
             PESQUISA
         ================================================= */}
 
-        <View
-          style={
-            styles.searchBox
-          }
-        >
+<Vidro radius={16} contentStyle={styles.searchBox}>
+  <Feather name="search" size={18} color={C.muted} />
 
-          <Feather
-            name="search"
-            size={18}
-            color={C.muted}
-          />
+  <TextInput
+    value={busca}
+    onChangeText={setBusca}
+    placeholder={"Buscar produto, fornecedor ou cliente"}
+    placeholderTextColor={C.muted}
+    style={styles.searchInput}
+    returnKeyType="search"
+    autoCorrect={false}
+  />
 
-
-          <TextInput
-            value={busca}
-            onChangeText={
-              setBusca
-            }
-            placeholder={
-              "Buscar produto, fornecedor ou cliente"
-            }
-            placeholderTextColor={
-              C.muted
-            }
-            style={
-              styles.searchInput
-            }
-            returnKeyType="search"
-            autoCorrect={false}
-          />
-
-
-          {busca.length > 0 && (
-
-            <TouchableOpacity
-              onPress={() =>
-                setBusca("")
-              }
-              style={
-                styles.clearBtn
-              }
-            >
-
-              <Feather
-                name="x"
-                size={16}
-                color={C.muted}
-              />
-
-            </TouchableOpacity>
-
-          )}
-
-        </View>
+  {busca.length > 0 && (
+    <TouchableOpacity
+      onPress={() => setBusca("")}
+      style={styles.clearBtn}
+    >
+      <Feather name="x" size={16} color={C.muted} />
+    </TouchableOpacity>
+  )}
+</Vidro>
 
 
         {/* =================================================
@@ -1248,44 +1308,35 @@ export default function MovimentacaoScreen({
           }
         >
 
-          {FILTROS.map(
-            (item) => {
+{FILTROS.map((item) => {
+  const estaAtivo = item === filtro;
 
-              const estaAtivo =
-                item === filtro;
-
-
-              return (
-
-                <TouchableOpacity
-                  key={item}
-                  onPress={() =>
-                    setFiltro(item)
-                  }
-                  activeOpacity={0.8}
-                  style={[
-                    styles.chip,
-                    estaAtivo &&
-                      styles.chipAtivo,
-                  ]}
-                >
-
-                  <Text
-                    style={[
-                      styles.chipTxt,
-                      estaAtivo &&
-                        styles.chipTxtAtivo,
-                    ]}
-                  >
-                    {item}
-                  </Text>
-
-                </TouchableOpacity>
-
-              );
-
-            }
-          )}
+  return (
+    <TouchableOpacity
+      key={item}
+      onPress={() => setFiltro(item)}
+      activeOpacity={0.85}
+      style={styles.chipWrap}
+    >
+      <Vidro
+        radius={999}
+        intensity={estaAtivo ? 20 : 40}
+        cores={estaAtivo ? VIDRO_ATIVO : VIDRO_PADRAO}
+        corSombra={estaAtivo ? C.brand : C.brandDeep}
+        contentStyle={styles.chipInner}
+      >
+        <Text
+          style={[
+            styles.chipTxt,
+            estaAtivo && styles.chipTxtAtivo,
+          ]}
+        >
+          {item}
+        </Text>
+      </Vidro>
+    </TouchableOpacity>
+  );
+})}
 
         </ScrollView>
 
@@ -2082,25 +2133,7 @@ const styles = StyleSheet.create({
   // PESQUISA
   // ==========================================================
 
-  searchBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: C.card,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: C.border,
-    shadowColor: "#0B3B5A",
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-    elevation: 2,
-  },
+  
 
   searchInput: {
     flex: 1,
@@ -2118,6 +2151,53 @@ const styles = StyleSheet.create({
   // FILTROS
   // ==========================================================
 
+  // ==========================================================
+  // LIQUID GLASS
+  // ==========================================================
+  
+  vidroSombra: {
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  
+
+  
+
+  
+  blob: {
+    position: "absolute",
+    borderRadius: 999,
+  },
+  
+  // ==========================================================
+  // PESQUISA
+  // ==========================================================
+  
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    border: 50,
+  },
+  
+  // ==========================================================
+  // FILTROS
+  // ==========================================================
+  
+  chipWrap: {
+    marginRight: 8,
+  },
+  
+  chipInner: {
+    paddingHorizontal: 28,
+    paddingVertical: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
   filtrosScroll: {
     marginTop: 12,
   },
@@ -2126,20 +2206,9 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
 
-  chip: {
-    paddingHorizontal: 28,
-    paddingVertical: 13,
-    borderRadius: 999,
-    backgroundColor: C.card,
-    borderWidth: 1,
-    borderColor: C.border,
-    marginRight: 8,
-  },
+  
 
-  chipAtivo: {
-    backgroundColor: C.brand,
-    borderColor: C.brand,
-  },
+ 
 
   chipTxt: {
     fontSize: 16.5,
