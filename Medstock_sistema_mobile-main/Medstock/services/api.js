@@ -3,7 +3,7 @@
  // SERVIÇO DE API · MEDSTOCK MOBILE
  // ============================================================
 
-export const API_URL = 'http://10.135.60.73:5000';
+export const API_URL = 'http://10.135.60.60:5000';
 
 // ------------------------------------------------------------
 // Requisição genérica com tempo limite

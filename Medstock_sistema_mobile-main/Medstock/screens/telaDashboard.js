@@ -29,7 +29,7 @@ import { BlurView } from 'expo-blur';
    ================================================================== */
 
 const API_URL =
-  'http://10.135.60.73:5000/api/dashboard';
+  'http://10.135.60.60:5000/api/dashboard';
 
 /*
   ANDROID EMULATOR:

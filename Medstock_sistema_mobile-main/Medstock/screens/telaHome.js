@@ -32,7 +32,7 @@ import {
 // EMULADOR ANDROID
 // 10.0.2.2 = computador onde o Flask está rodando
 
-const API_BASE_URL = 'http://10.135.60.73:5000';
+const API_BASE_URL = 'http://10.135.60.60:5000';
 
 
 // ============================================================

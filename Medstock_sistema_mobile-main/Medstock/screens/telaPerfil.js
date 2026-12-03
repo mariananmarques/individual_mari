@@ -31,7 +31,7 @@ import {
 // ==========================================================
 
 // Android Emulator
-const API_URL = "http://10.135.60.73:5000";
+const API_URL = "http://10.135.60.60:5000";
 
 // Celular físico:
 // const API_URL = "http://192.168.0.100:5000";

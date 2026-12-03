@@ -30,7 +30,7 @@ const COLORS = {
 // ==========================================================
 
 // COLOQUE AQUI O IP DO COMPUTADOR ONDE O FLASK ESTÁ RODANDO
-const API_URL = 'http://10.135.60.73:5000';
+const API_URL = 'http://10.135.60.60:5000';
 
 export default function telaLogin({ navigation }) {
 
